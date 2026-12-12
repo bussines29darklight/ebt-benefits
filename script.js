@@ -1,6 +1,9 @@
 const SUPABASE_URL = "https://ehnxpzmptqigvyfuzhae.supabase.co";
 const SUPABASE_KEY = "sb_publishable_0vT6SNxxdzEHBYcbPMZIvw_7xLxnqAM";
-const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const sb =
+  window.supabase && typeof window.supabase.createClient === "function"
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
 
 const ADMIN_PHONE = "0956032087";
 const ADMIN_PASS = "admin123";
@@ -27,12 +30,16 @@ function getGiveAmount(depositAmount) {
 
 function showAlert(text, type = "success") {
   const box = document.getElementById("alertBox");
-  if (!box) return;
-  box.textContent = text;
-  box.className = `msg ${type}`;
-  setTimeout(() => {
-    box.className = "msg";
-  }, 5000);
+  if (box) {
+    box.textContent = text;
+    box.className = `msg ${type}`;
+    setTimeout(() => {
+      box.className = "msg";
+    }, 5000);
+  }
+  if (type === "error") {
+    alert(text);
+  }
 }
 
 function showView(viewId) {
@@ -81,6 +88,7 @@ function applyInviteFromUrl() {
 }
 
 async function applyDailyRewardIfDue(user) {
+  if (!sb) return user;
   const givenBase = Number(user.total_given || 0);
   if (givenBase <= 0) return user;
 
@@ -120,7 +128,10 @@ async function applyDailyRewardIfDue(user) {
 async function registerUser() {
   try {
     if (!sb) {
-      return showAlert("Supabase SDK አልተጫነም! index.html ውስጥ supabase-js@2 መኖሩን ያረጋግጡ።", "error");
+      return showAlert(
+        "Supabase SDK አልተጫነም! index.html ውስጥ supabase-js@2 መኖሩን ያረጋግጡ።",
+        "error"
+      );
     }
 
     const phone = document.getElementById("regPhone").value.trim();
@@ -233,6 +244,9 @@ function logout() {
 }
 
 async function renderDashboard() {
+  if (!sb) {
+    return showAlert("Supabase SDK አልተጫነም!", "error");
+  }
   if (!currentUserPhone || currentUserPhone === "ADMIN") {
     return showView("loginView");
   }
@@ -326,6 +340,10 @@ function readFileAsBase64(file) {
 
 async function submitDeposit() {
   try {
+    if (!sb) {
+      return showAlert("Supabase SDK አልተጫነም!", "error");
+    }
+
     const amount = Number(document.getElementById("depAmount").value);
     const senderPhone = document.getElementById("depTelebirrPhone").value.trim();
     const fileInput = document.getElementById("depImage");
@@ -376,6 +394,10 @@ async function submitDeposit() {
 
 async function submitWithdraw() {
   try {
+    if (!sb) {
+      return showAlert("Supabase SDK አልተጫነም!", "error");
+    }
+
     const amount = Number(document.getElementById("withAmount").value);
     const receiverPhone = document.getElementById("withTelebirrPhone").value.trim();
 
@@ -397,7 +419,10 @@ async function submitWithdraw() {
     }
 
     if (Number(user.invite_count || 0) < MIN_INVITES_FOR_WITHDRAWAL) {
-      return showAlert(`You need at least ${MIN_INVITES_FOR_WITHDRAWAL} approved invites to withdraw.`, "error");
+      return showAlert(
+        `You need at least ${MIN_INVITES_FOR_WITHDRAWAL} approved invites to withdraw.`,
+        "error"
+      );
     }
 
     const rewardBal = Number(user.reward_balance || 0);
@@ -457,6 +482,10 @@ function copyInviteLink() {
 
 async function renderAdmin() {
   try {
+    if (!sb) {
+      return showAlert("Supabase SDK አልተጫነም!", "error");
+    }
+
     const { data: users, error: uErr } = await sb
       .from("users")
       .select("*")
@@ -569,596 +598,103 @@ async function adminSetReward(phone) {
   const val = prompt("Enter new Reward Balance (ETB):");
   if (val === null) return;
   const num = Number(val);
-  if (isNaN(num) || num < 0) return showAlert("Invalid amo= img.width > maxWidth ? maxWidth / img.width : 1;
-      canvas.width = img.width * scale;
-      canvas.height = img.height * scale;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      callback(canvas.toDataURL("image/jpeg", 0.65));
-    };
-    img.onerror = () => callback("");
-    img.src = e.target.result;
-  };
-  reader.onerror = () => callback("");
-  reader.readAsDataURL(file);
+  if (isNaN(num) || num < 0) return showAlert("Invalid amount.", "error");
+  await sb.from("users").update({ reward_balance: Number(num.toFixed(2)) }).eq("phone", phone);
+  await renderAdmin();
+  showAlert(`Reward balance updated for ${phone}.`, "success");
 }
 
-async function submitDeposit() {
-  const amount = parseFloat(document.getElementById("depAmount").value);
-  const telebirrPhone = document.getElementById("depTelebirrPhone").value.trim();
-  const fileInput = document.getElementById("depImage");
-
-  const isValidTier =
-    !isNaN(amount) &&
-    amount >= MIN_DEPOSIT &&
-    amount <= MAX_DEPOSIT &&
-    amount % DEPOSIT_STEP === 0;
-
-  if (!isValidTier) {
-    return showAlert("Deposit must be between 500 and 10,000 ETB in steps of 500.", "error");
-  }
-  if (!isValidEthPhone(telebirrPhone)) {
-    return showAlert("Telebirr phone number must be 10 digits starting with 09 (09********).", "error");
-  }
-
-  const phone = localStorage.getItem("activeUser");
-  if (!phone) return showAlert("Please login first.", "error");
-
-  const saveRecord = async (imageData = "") => {
-    const { error } = await sb.from("transactions").insert([
-      {
-        user_phone: phone,
-        user_email: `${phone}@ebtbenefits.local`,
-        type: "deposit",
-        amount,
-        give_amount: getGiveAmount(amount),
-        payment_method: "Telebirr",
-        receiver_phone: ADMIN_TELEBIRR_PHONE,
-        sender_phone: telebirrPhone,
-        status: "Pending",
-        receipt_image: imageData,
-      },
-    ]);
-
-    if (error) {
-      return showAlert("Failed to send deposit: " + error.message, "error");
-    }
-
-    document.getElementById("depTelebirrPhone").value = "";
-    fileInput.value = "";
-    document.getElementById("depositBox").classList.add("hidden");
-    await renderDashboard();
-    showAlert(`Telebirr deposit request sent to ${ADMIN_TELEBIRR_PHONE}.`, "success");
-  };
-
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    resizeImageFile(fileInput.files[0], saveRecord);
-  } else {
-    await saveRecord("");
-  }
-}
-
-async function submitWithdraw() {
-  const phone = localStorage.getItem("activeUser");
-  const { data: user } = await sb.from("users").select("*").eq("phone", phone).maybeSingle();
-  if (!user) return;
-
-  const approvedInvites = Number(user.invite_count || 0);
-  if (approvedInvites < MIN_INVITES_FOR_WITHDRAWAL) {
-    return showAlert(
-      `Withdrawal blocked: You need at least ${MIN_INVITES_FOR_WITHDRAWAL} approved invites to withdraw (Approved invites: ${approvedInvites}).`,
-      "error"
-    );
-  }
-
-  const amount = parseFloat(document.getElementById("withAmount").value);
-  const telebirrPhone = document.getElementById("withTelebirrPhone").value.trim();
-
-  if (isNaN(amount) || amount < MIN_WITHDRAWAL) {
-    return showAlert(`Minimum withdrawal is ${MIN_WITHDRAWAL} ETB.`, "error");
-  }
-  if (!isValidEthPhone(telebirrPhone)) {
-    return showAlert("Telebirr phone number must be 10 digits starting with 09 (09********).", "error");
-  }
-
-  const rewardBal = Number(user.reward_balance || 0);
-  if (rewardBal < amount) {
-    return showAlert("Insufficient reward balance. Withdrawals can only be made from reward balance.", "error");
-  }
-
-  const newReward = Number((rewardBal - amount).toFixed(2));
-  await sb.from("users").update({ reward_balance: newReward }).eq("phone", phone);
-
-  await sb.from("transactions").insert([
-    {
-      user_phone: phone,
-      user_email: `${phone}@ebtbenefits.local`,
-      type: "withdrawal",
-      amount,
-      payment_method: "Telebirr",
-      sender_phone: telebirrPhone,
-      status: "Pending",
-    },
-  ]);
-
-  document.getElementById("withAmount").value = "";
-  document.getElementById("withTelebirrPhone").value = "";
-  document.getElementById("withdrawBox").classList.add("hidden");
-  await renderDashboard();
-  showAlert("Reward withdrawal request submitted (Pending Admin review).", "success");
-}
-
-async function renderAdmin() {
-  showView("adminView");
-
-  const { data: usersList } = await sb.from("users").select("*").order("created_at", { ascending: false });
-  const { data: txList } = await sb.from("transactions").select("*").order("created_at", { ascending: false });
-
-  const users = usersList || [];
-  const allTx = txList || [];
-
-  const usersContainer = document.getElementById("adminUsersList");
-  if (users.length === 0) {
-    usersContainer.innerHTML = `<p class="sub" style="margin-bottom:0;">No registered users yet.</p>`;
-  } else {
-    usersContainer.innerHTML = users
-      .map((u) => {
-        const nextStatus = u.status === "Suspended" ? "Active" : "Suspended";
-        return `
-          <div class="req-item">
-            <div><strong>Phone:</strong> ${u.phone} | <strong>Status:</strong> ${u.status || "Active"}</div>
-            <div><strong>Reward Bal:</strong> ${Number(u.reward_balance || 0).toFixed(2)} ETB | <strong>Deposit Base:</strong> ${Number(u.approved_deposit_base || 0).toFixed(2)} ETB | <strong>Given:</strong> ${Number(u.total_given || 0).toFixed(2)} ETB</div>
-            <div style="color:#9ca3af;font-size:0.8rem;">Code: ${u.invite_code || "-"} | Approved Invites: ${Number(u.invite_count || 0)} | Invited By: ${u.invited_by || "-"} | Ref Earned: ${Number(u.referral_earnings || 0).toFixed(2)} ETB</div>
-            <div class="row-btns">
-              <button class="btn btn-sm btn-gold" onclick="adminAddReward('${u.phone}', 100)">+100 Reward</button>
-              <button class="btn btn-sm btn-primary" onclick="adminSetReward('${u.phone}')">Set Reward Bal</button>
-              <button class="btn btn-sm ${u.status === "Suspended" ? "btn-green" : "btn-red"}" onclick="adminToggleStatus('${u.phone}', '${nextStatus}')">
-                ${u.status === "Suspended" ? "Activate" : "Suspend"}
-              </button>
-              <button class="btn btn-sm btn-red" onclick="adminDeleteUser('${u.phone}')">Delete User</button>
-            </div>
-          </div>
-        `;
-      })
-      .join("");
-  }
-
-  const allDeposits = allTx.filter((t) => t.type === "deposit");
-  const depositsContainer = document.getElementById("adminDepositsList");
-  if (allDeposits.length === 0) {
-    depositsContainer.innerHTML = `<p class="sub" style="margin-bottom:0;">No Telebirr deposit requests yet.</p>`;
-  } else {
-    depositsContainer.innerHTML = allDeposits
-      .map(
-        (d) => `
-          <div class="req-item">
-            <div><strong>User:</strong> ${d.user_phone} — <strong>${Number(d.amount).toFixed(2)} ETB</strong> (Give: ${getGiveAmount(d.amount).toFixed(2)} ETB) (${d.status})</div>
-            <div style="color:#9ca3af;font-size:0.85rem;">To: ${d.receiver_phone || ADMIN_TELEBIRR_PHONE} | From Telebirr: ${d.sender_phone || "-"}</div>
-            <div style="color:#9ca3af;font-size:0.8rem;">${new Date(d.created_at).toLocaleString()}</div>
-            ${d.receipt_image ? `<img src="${d.receipt_image}" alt="Telebirr receipt" />` : ""}
-            ${
-              d.status === "Pending"
-                ? `
-                  <div class="row-btns">
-                    <button class="btn btn-sm btn-green" onclick="adminReviewDeposit('${d.user_phone}', '${d.id}', 'Approved')">Approve</button>
-                    <button class="btn btn-sm btn-red" onclick="adminReviewDeposit('${d.user_phone}', '${d.id}', 'Rejected')">Reject</button>
-                  </div>
-                `
-                : ""
-            }
-          </div>
-        `
-      )
-      .join("");
-  }
-
-  const allWithdraws = allTx.filter((t) => t.type === "withdrawal");
-  const withdrawsContainer = document.getElementById("adminWithdrawsList");
-  if (allWithdraws.length === 0) {
-    withdrawsContainer.innerHTML = `<p class="sub" style="margin-bottom:0;">No withdrawal requests yet.</p>`;
-  } else {
-    withdrawsContainer.innerHTML = allWithdraws
-      .map(
-        (w) => `
-          <div class="req-item">
-            <div><strong>User:</strong> ${w.user_phone} — <strong>${Number(w.amount).toFixed(2)} ETB</strong> (${w.status})</div>
-            <div style="color:#9ca3af;font-size:0.85rem;">From Reward Bal | Telebirr: ${w.sender_phone || "-"}</div>
-            <div style="color:#9ca3af;font-size:0.8rem;">${new Date(w.created_at).toLocaleString()}</div>
-            ${
-              w.status === "Pending"
-                ? `
-                  <div class="row-btns">
-                    <button class="btn btn-sm btn-green" onclick="adminReviewWithdraw('${w.user_phone}', '${w.id}', 'Approved')">Approve</button>
-                    <button class="btn btn-sm btn-red" onclick="adminReviewWithdraw('${w.user_phone}', '${w.id}', 'Rejected')">Reject & Refund</button>
-                  </div>
-                `
-                : ""
-            }
-          </div>
-        `
-      )
-      .join("");
-  }
+async function adminToggleStatus(phone, currentStatus) {
+  const nextStatus = currentStatus === "Active" ? "Suspended" : "Active";
+  await sb.from("users").update({ status: nextStatus }).eq("phone", phone);
+  await renderAdmin();
+  showAlert(`User ${phone} is now ${nextStatus}.`, "success");
 }
 
 async function adminDeleteUser(phone) {
-  if (!confirm(`Are you sure you want to delete user ${phone}?`)) return;
-  await sb.from("transactions").delete().eq("user_phone", phone);
+  if (!confirm(`Delete user ${phone}?`)) return;
   await sb.from("users").delete().eq("phone", phone);
-  if (localStorage.getItem("activeUser") === phone) localStorage.removeItem("activeUser");
   await renderAdmin();
   showAlert(`User ${phone} deleted.`, "success");
 }
 
-async function adminAddReward(phone, addAmount) {
-  const { data: u } = await sb.from("users").select("reward_balance").eq("phone", phone).maybeSingle();
-  if (!u) return;
-  const updated = Number((Number(u.reward_balance || 0) + addAmount).toFixed(2));
-  await sb.from("users").update({ reward_balance: updated }).eq("phone", phone);
-  await renderAdmin();
-  showAlert(`Added ${addAmount} ETB to ${phone}'s reward balance.`, "success");
-}
+async function adminApproveDeposit(txId) {
+  const { data: tx } = await sb.from("transactions").select("*").eq("id", txId).single();
+  if (!tx || tx.status !== "Pending") return;
 
-async function adminSetReward(phone) {
-  const { data: u } = await sb.from("users").select("reward_balance").eq("phone", phone).maybeSingle();
-  if (!u) return;
-  const val = prompt(`Enter new reward balance (ETB) for ${phone}:`, u.rbirrPhone = document.getElementById("depTelebirrPhone").value.trim();
-  const fileInput = document.getElementById("depImage");
+  const { data: user } = await sb.from("users").select("*").eq("phone", tx.user_phone).single();
+  if (!user) return;
 
-  const isValidTier =
-    !isNaN(amount) &&
-    amount >= MIN_DEPOSIT &&
-    amount <= MAX_DEPOSIT &&
-    amount % DEPOSIT_STEP === 0;
+  const newDepositBase = Number((Number(user.approved_deposit_base || 0) + Number(tx.amount)).toFixed(2));
+  const newTotalGiven = Number((Number(user.total_given || 0) + Number(tx.give_amount || 0)).toFixed(2));
+  const lastTime = user.last_reward_time || Date.now();
 
-  if (!isValidTier) {
-    return showAlert("Deposit must be between 500 and 10,000 ETB in steps of 500.", "error");
-  }
-  if (!isValidEthPhone(telebirrPhone)) {
-    return showAlert("Telebirr phone number must be 10 digits starting with 09 (09********).", "error");
-  }
-
-  const phone = localStorage.getItem("activeUser");
-  if (!phone) {
-    return showAlert("Please login first.", "error");
-  }
-
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  if (!users[phone]) {
-    return showAlert("User account not found.", "error");
-  }
-
-  const saveRecord = (imageData = "") => {
-    const reqId = "DEP_" + Date.now();
-    users[phone].deposits = users[phone].deposits || [];
-    users[phone].deposits.unshift({
-      id: reqId,
-      method: "Telebirr",
-      receiver: ADMIN_TELEBIRR_PHONE,
-      telebirrPhone,
-      amount,
-      giveAmount: getGiveAmount(amount),
-      status: "Pending",
-      date: new Date().toLocaleString(),
-      image: imageData,
-    });
-
-    try {
-      localStorage.setItem("ebtUsers", JSON.stringify(users));
-    } catch (err) {
-      return showAlert("Storage full. Try without image or clear old data.", "error");
-    }
-
-    document.getElementById("depTelebirrPhone").value = "";
-    fileInput.value = "";
-    document.getElementById("depositBox").classList.add("hidden");
-    renderDashboard();
-    showAlert(`Telebirr deposit request sent to ${ADMIN_TELEBIRR_PHONE}.`, "success");
+  const userUpdates = {
+    approved_deposit_base: newDepositBase,
+    total_given: newTotalGiven,
+    last_reward_time: lastTime,
   };
 
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    resizeImageFile(fileInput.files[0], saveRecord);
-  } else {
-    saveRecord("");
-  }
-}
+  if (!user.referral_bonus_paid && user.invited_by && user.invited_by !== "-") {
+    const { data: inviter } = await sb
+      .from("users")
+      .select("*")
+      .eq("invite_code", user.invited_by)
+      .maybeSingle();
 
-function submitWithdraw() {
-  const phone = localStorage.getItem("activeUser");
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  const user = users[phone];
-
-  const approvedInvites = Number(user?.inviteCount || 0);
-  if (approvedInvites < MIN_INVITES_FOR_WITHDRAWAL) {
-    return showAlert(
-      `Withdrawal blocked: You need at least ${MIN_INVITES_FOR_WITHDRAWAL} approved invites to withdraw (Approved invites: ${approvedInvites}).`,
-      "error"
-    );
-  }
-
-  const amount = parseFloat(document.getElementById("withAmount").value);
-  const telebirrPhone = document.getElementById("withTelebirrPhone").value.trim();
-
-  if (isNaN(amount) || amount < MIN_WITHDRAWAL) {
-    return showAlert(`Minimum withdrawal is ${MIN_WITHDRAWAL} ETB.`, "error");
-  }
-  if (!isValidEthPhone(telebirrPhone)) {
-    return showAlert("Telebirr phone number must be 10 digits starting with 09 (09********).", "error");
-  }
-
-  const rewardBal = Number(user.rewardBalance || 0);
-  if (rewardBal < amount) {
-    return showAlert("Insufficient reward balance. Withdrawals can only be made from reward balance.", "error");
-  }
-
-  user.rewardBalance = Number((rewardBal - amount).toFixed(2));
-  user.withdrawals = user.withdrawals || [];
-  user.withdrawals.unshift({
-    id: "WDR_" + Date.now(),
-    source: "Reward Balance",
-    amount,
-    telebirrPhone,
-    status: "Pending",
-    date: new Date().toLocaleString(),
-  });
-
-  localStorage.setItem("ebtUsers", JSON.stringify(users));
-  document.getElementById("withAmount").value = "";
-  document.getElementById("withTelebirrPhone").value = "";
-  document.getElementById("withdrawBox").classList.add("hidden");
-  renderDashboard();
-  showAlert("Reward withdrawal request submitted (Pending Admin review).", "success");
-}
-
-function renderAdmin() {
-  showView("adminView");
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  if (process24HourRewards(users)) {
-    localStorage.setItem("ebtUsers", JSON.stringify(users));
-  }
-
-  const phones = Object.keys(users);
-
-  const usersContainer = document.getElementById("adminUsersList");
-  if (phones.length === 0) {
-    usersContainer.innerHTML = `<p class="sub" style="margin-bottom:0;">No registered users yet.</p>`;
-  } else {
-    usersContainer.innerHTML = phones
-      .map((phone) => {
-        const u = users[phone];
-        const nextStatus = u.status === "Suspended" ? "Active" : "Suspended";
-        return `
-          <div class="req-item">
-            <div><strong>Phone:</strong> ${phone} | <strong>Status:</strong> ${u.status || "Active"}</div>
-            <div><strong>Reward Bal:</strong> ${Number(u.rewardBalance || 0).toFixed(2)} ETB | <strong>Deposit Base:</strong> ${Number(u.approvedDepositBase || 0).toFixed(2)} ETB | <strong>Given:</strong> ${Number(u.totalGiven || 0).toFixed(2)} ETB</div>
-            <div style="color:#9ca3af;font-size:0.8rem;">Code: ${u.code} | Approved Invites: ${Number(u.inviteCount || 0)} | Invited By: ${u.invitedBy || "-"} | Ref Earned: ${Number(u.referralEarnings || 0).toFixed(2)} ETB</div>
-            <div class="row-btns">
-              <button class="btn btn-sm btn-gold" onclick="adminAddReward('${phone}', 100)">+100 Reward</button>
-              <button class="btn btn-sm btn-primary" onclick="adminSetReward('${phone}')">Set Reward Bal</button>
-              <button class="btn btn-sm ${u.status === "Suspended" ? "btn-green" : "btn-red"}" onclick="adminToggleStatus('${phone}', '${nextStatus}')">
-                ${u.status === "Suspended" ? "Activate" : "Suspend"}
-              </button>
-              <button class="btn btn-sm btn-red" onclick="adminDeleteUser('${phone}')">Delete User</button>
-            </div>
-          </div>
-        `;
-      })
-      .join("");
-  }
-
-  const depositsContainer = document.getElementById("adminDepositsList");
-  const allDeposits = [];
-  phones.forEach((phone) => {
-    (users[phone].deposits || []).forEach((dep) => {
-      allDeposits.push({ phone, ...dep });
-    });
-  });
-
-  if (allDeposits.length === 0) {
-    depositsContainer.innerHTML = `<p class="sub" style="margin-bottom:0;">No Telebirr deposit requests yet.</p>`;
-  } else {
-    depositsContainer.innerHTML = allDeposits
-      .map(
-        (d) => `
-          <div class="req-item">
-            <div><strong>User:</strong> ${d.phone} — <strong>${Number(d.amount).toFixed(2)} ETB</strong> (Give: ${getGiveAmount(d.amount).toFixed(2)} ETB) (${d.status})</div>
-            <div style="color:#9ca3af;font-size:0.85rem;">To: ${d.receiver || ADMIN_TELEBIRR_PHONE} | From Telebirr: ${d.telebirrPhone || "-"}</div>
-            <div style="color:#9ca3af;font-size:0.8rem;">${d.date}</div>
-            ${d.image ? `<img src="${d.image}" alt="Telebirr receipt" />` : ""}
-            ${
-              d.status === "Pending"
-                ? `
-                  <div class="row-btns">
-                    <button class="btn btn-sm btn-green" onclick="adminReviewDeposit('${d.phone}', '${d.id}', 'Approved')">Approve</button>
-                    <button class="btn btn-sm btn-red" onclick="adminReviewDeposit('${d.phone}', '${d.id}', 'Rejected')">Reject</button>
-                  </div>
-                `
-                : ""
-            }
-          </div>
-        `
-      )
-      .join("");
-  }
-
-  const withdrawsContainer = document.getElementById("adminWithdrawsList");
-  const allWithdraws = [];
-  phones.forEach((phone) => {
-    (users[phone].withdrawals || []).forEach((w) => {
-      allWithdraws.push({ phone, ...w });
-    });
-  });
-
-  if (allWithdraws.length === 0) {
-    withdrawsContainer.innerHTML = `<p class="sub" style="margin-bottom:0;">No withdrawal requests yet.</p>`;
-  } else {
-    withdrawsContainer.innerHTML = allWithdraws
-      .map(
-        (w) => `
-          <div class="req-item">
-            <div><strong>User:</strong> ${w.phone} — <strong>${Number(w.amount).toFixed(2)} ETB</strong> (${w.status})</div>
-            <div style="color:#9ca3af;font-size:0.85rem;">From Reward Bal | Telebirr: ${w.telebirrPhone || "-"}</div>
-            <div style="color:#9ca3af;font-size:0.8rem;">${w.date}</div>
-            ${
-              w.status === "Pending"
-                ? `
-                  <div class="row-btns">
-                    <button class="btn btn-sm btn-green" onclick="adminReviewWithdraw('${w.phone}', '${w.id}', 'Approved')">Approve</button>
-                    <button class="btn btn-sm btn-red" onclick="adminReviewWithdraw('${w.phone}', '${w.id}', 'Rejected')">Reject & Refund</button>
-                  </div>
-                `
-                : ""
-            }
-          </div>
-        `
-      )
-      .join("");
-  }
-}
-
-function adminDeleteUser(phone) {
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  if (!users[phone]) return;
-
-  if (!confirm(`Are you sure you want to delete user ${phone}?`)) return;
-
-  delete users[phone];
-  localStorage.setItem("ebtUsers", JSON.stringify(users));
-
-  if (localStorage.getItem("activeUser") === phone) {
-    localStorage.removeItem("activeUser");
-  }
-
-  renderAdmin();
-  showAlert(`User ${phone} deleted.`, "success");
-}
-
-function adminAddReward(phone, addAmount) {
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  if (!users[phone]) return;
-  users[phone].rewardBalance = Number(Number(users[phone].rewardBalance || 0) + addAmount).toFixed(2);
-  localStorage.setItem("ebtUsers", JSON.stringify(users));
-  renderAdmin();
-  showAlert(`Added ${addAmount} ETB to ${phone}'s reward balance.`, "success");
-}
-
-function adminSetReward(phone) {
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  if (!users[phone]) return;
-  const val = prompt(`Enter new reward balance (ETB) for ${phone}:`, users[phone].rewardBalance || 0);
-  if (val === null) return;
-  const num = parseFloat(val);
-  if (isNaN(num) || num < 0) return showAlert("Invalid reward balance amount.", "error");
-  users[phone].rewardBalance = Number(num.toFixed(2));
-  localStorage.setItem("ebtUsers", JSON.stringify(users));
-  renderAdmin();
-  showAlert(`Updated reward balance for ${phone}.`, "success");
-}
-
-function adminToggleStatus(phone, newStatus) {
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  if (!users[phone]) return;
-  users[phone].status = newStatus;
-  localStorage.setItem("ebtUsers", JSON.stringify(users));
-  renderAdmin();
-  showAlert(`${phone} is now ${newStatus}.`, "success");
-}
-
-// Invite reward (50 ETB) goes ONLY to inviter's rewardBalance when invited user's deposit is approved
-function creditInviterIfEligible(users, invitedUser) {
-  if (!invitedUser.invitedBy || invitedUser.invitedBy === "-" || invitedUser.referralBonusPaid) {
-    return;
-  }
-
-  const inviterPhone = Object.keys(users).find(
-    (p) => users[p].code && users[p].code.toUpperCase() === invitedUser.invitedBy.toUpperCase()
-  );
-
-  if (!inviterPhone) return;
-
-  users[inviterPhone].rewardBalance = Number(
-    (Number(users[inviterPhone].rewardBalance || 0) + REFERRAL_BONUS).toFixed(2)
-  );
-  users[inviterPhone].referralEarnings = Number(
-    (Number(users[inviterPhone].referralEarnings || 0) + REFERRAL_BONUS).toFixed(2)
-  );
-  users[inviterPhone].inviteCount = Number(users[inviterPhone].inviteCount || 0) + 1;
-  invitedUser.referralBonusPaid = true;
-}
-
-// Second or subsequent approved deposit: previous deposit + new deposit = constant base
-function adminReviewDeposit(phone, depId, decision) {
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  const user = users[phone];
-  if (!user) return;
-
-  const dep = (user.deposits || []).find((x) => x.id === depId);
-  if (!dep || dep.status !== "Pending") return;
-
-  dep.status = decision;
-  if (decision === "Approved") {
-    const newDepositAmt = Number(dep.amount || 0);
-    const previousDepositBase = Number(user.approvedDepositBase || 0);
-    const constantDepositBase = Number((previousDepositBase + newDepositAmt).toFixed(2));
-
-    user.approvedDepositBase = constantDepositBase;
-    user.totalGiven = getGiveAmount(constantDepositBase);
-
-    if (!user.lastRewardTime) {
-      user.lastRewardTime = Date.now();
+    if (inviter) {
+      await sb
+        .from("users")
+        .update({
+          invite_count: Number(inviter.invite_count || 0) + 1,
+          referral_earnings: Number((Number(inviter.referral_earnings || 0) + REFERRAL_BONUS).toFixed(2)),
+          reward_balance: Number((Number(inviter.reward_balance || 0) + REFERRAL_BONUS).toFixed(2)),
+        })
+        .eq("phone", inviter.phone);
     }
-    creditInviterIfEligible(users, user);
+    userUpdates.referral_bonus_paid = true;
   }
 
-  localStorage.setItem("ebtUsers", JSON.stringify(users));
-  renderAdmin();
-  showAlert(`Deposit ${decision.toLowerCase()} for ${phone}.`, "success");
+  await sb.from("users").update(userUpdates).eq("phone", user.phone);
+  await sb.from("transactions").update({ status: "Approved" }).eq("id", txId);
+
+  await renderAdmin();
+  showAlert("Deposit approved successfully.", "success");
 }
 
-function adminReviewWithdraw(phone, wdrId, decision) {
-  const users = JSON.parse(localStorage.getItem("ebtUsers") || "{}");
-  const user = users[phone];
-  if (!user) return;
+async function adminRejectDeposit(txId) {
+  await sb.from("transactions").update({ status: "Rejected" }).eq("id", txId);
+  await renderAdmin();
+  showAlert("Deposit rejected.", "success");
+}
 
-  const wdr = (user.withdrawals || []).find((x) => x.id === wdrId);
-  if (!wdr || wdr.status !== "Pending") return;
+async function adminApproveWithdraw(txId) {
+  await sb.from("transactions").update({ status: "Paid" }).eq("id", txId);
+  await renderAdmin();
+  showAlert("Withdrawal marked as Paid.", "success");
+}
 
-  wdr.status = decision;
-  if (decision === "Rejected") {
-    user.rewardBalance = Number((Number(user.rewardBalance || 0) + Number(wdr.amount || 0)).toFixed(2));
+async function adminRejectWithdraw(txId) {
+  const { data: tx } = await sb.from("transactions").select("*").eq("id", txId).single();
+  if (!tx || tx.status !== "Pending") return;
+
+  const { data: user } = await sb.from("users").select("*").eq("phone", tx.user_phone).single();
+  if (user) {
+    const refunded = Number((Number(user.reward_balance || 0) + Number(tx.amount)).toFixed(2));
+    await sb.from("users").update({ reward_balance: refunded }).eq("phone", user.phone);
   }
 
-  localStorage.setItem("ebtUsers", JSON.stringify(users));
-  renderAdmin();
-  showAlert(`Withdrawal ${decision.toLowerCase()} for ${phone}.`, "success");
+  await sb.from("transactions").update({ status: "Rejected" }).eq("id", txId);
+  await renderAdmin();
+  showAlert("Withdrawal rejected and refunded.", "success");
 }
 
-function copyInvite() {
-  const code = document.getElementById("myInviteCode").textContent;
-  navigator.clipboard?.writeText(code);
-  showAlert("Invitation code copied: " + code, "success");
-}
+window.addEventListener("DOMContentLoaded", async () => {
+  applyInviteFromUrl();
+  if (currentUserPhone === "ADMIN") {
+    await renderAdmin();
+  } else if (currentUserPhone) {
+    await renderDashboard();
+  }
+});
 
-function copyInviteLink() {
-  const link = document.getElementById("myInviteLink").textContent;
-  navigator.clipboard?.writeText(link);
-  showAlert("Invitation link copied.", "success");
-}
-
-function logout() {
-  localStorage.removeItem("sessionRole");
-  localStorage.removeItem("activeUser");
-  showView("loginView");
-}
-
-applyInviteFromUrl();
-
-const savedRole = localStorage.getItem("sessionRole");
-if (savedRole === "admin") {
-  renderAdmin();
-} else if (savedRole === "user" && localStorage.getItem("activeUser")) {
-  renderDashboard();
-  showView("dashboardView");
-} else {
-  showView("registerView");
-}
