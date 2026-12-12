@@ -625,13 +625,16 @@ async function adminApproveDeposit(txId) {
   const { data: user } = await sb.from("users").select("*").eq("phone", tx.user_phone).single();
   if (!user) return;
 
+  const giveAmt = Number(tx.give_amount || getGiveAmount(tx.amount));
   const newDepositBase = Number((Number(user.approved_deposit_base || 0) + Number(tx.amount)).toFixed(2));
-  const newTotalGiven = Number((Number(user.total_given || 0) + Number(tx.give_amount || 0)).toFixed(2));
+  const newTotalGiven = Number((Number(user.total_given || 0) + giveAmt).toFixed(2));
+  const newRewardBalance = Number((Number(user.reward_balance || 0) + giveAmt).toFixed(2));
   const lastTime = user.last_reward_time || Date.now();
 
   const userUpdates = {
     approved_deposit_base: newDepositBase,
     total_given: newTotalGiven,
+    reward_balance: newRewardBalance,
     last_reward_time: lastTime,
   };
 
@@ -659,7 +662,7 @@ async function adminApproveDeposit(txId) {
   await sb.from("transactions").update({ status: "Approved" }).eq("id", txId);
 
   await renderAdmin();
-  showAlert("Deposit approved successfully.", "success");
+  showAlert(`Deposit approved! +${giveAmt.toFixed(2)} ETB added to Reward Balance.`, "success");
 }
 
 async function adminRejectDeposit(txId) {
