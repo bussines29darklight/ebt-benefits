@@ -497,8 +497,9 @@ async function renderAdmin() {
 
     const { data: txs, error: tErr } = await sb
       .from("transactions")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .select("id, user_phone, type, amount, give_amount, sender_phone, receiver_phone, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
 
     if (tErr) {
       return showAlert("Transactions load error: " + tErr.message, "error");
