@@ -218,10 +218,6 @@ select {
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
 
-.hidden {
-  display: none;
-}
-
 .code-box {
   background: var(--card-2);
   border: 1px solid var(--border);
@@ -247,4 +243,8 @@ select {
   border-radius: 8px;
   margin-top: 8px;
   display: block;
+}
+
+.hidden {
+  display: none !important;
 }
