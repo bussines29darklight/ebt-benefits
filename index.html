@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EBT BENEFITS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">ETB <span>BENEFIT</span></div>
+    <nav id="guestNav">
+      <button onclick="showView('loginView')">Login</button>
+      <button onclick="showView('registerView')">Register</button>
+    </nav>
+    <nav id="userNav" class="hidden">
+      <button onclick="showView('dashboardView')">Dashboard</button>
+      <button onclick="logout()">Logout</button>
+    </nav>
+    <nav id="adminNav" class="hidden">
+      <button onclick="renderAdmin()">Admin Panel</button>
+      <button onclick="logout()">Logout</button>
+    </nav>
+  </header>
+
+  <div class="container">
+    <div id="alertBox" class="msg"></div>
+
+    <!-- REGISTER VIEW -->
+    <section id="registerView" class="card">
+      <div class="badge">EBT BENEFITS</div>
+      <h1>Create Account</h1>
+      <p class="sub">Register using your phone number (09********) and password.</p>
+
+      <label>Phone Number (09********)</label>
+      <input type="tel" id="regPhone" placeholder="09XXXXXXXX" maxlength="10" />
+
+      <label>Password</label>
+      <input type="password" id="regPass" placeholder="Enter password" />
+
+      <label>Confirm Password</label>
+      <input type="password" id="regConfirm" placeholder="Confirm password" />
+
+      <label>Invitation Code (Optional)</label>
+      <input type="text" id="regInvite" placeholder="Enter invitation code" />
+
+      <button class="btn btn-primary" onclick="registerUser()">Create Account</button>
+    </section>
+
+    <!-- LOGIN VIEW -->
+    <section id="loginView" class="card hidden">
+      <div class="badge">EBT BENEFITS</div>
+      <h1>Welcome Back</h1>
+      <p class="sub">Login using your phone number (09********) and password.</p>
+
+      <label>Phone Number (09********)</label>
+      <input type="tel" id="loginPhone" placeholder="09XXXXXXXX" maxlength="10" />
+
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="Enter your password" />
+
+      <button class="btn btn-primary" onclick="loginUser()">Login</button>
+    </section>
+
+    <!-- DASHBOARD VIEW -->
+    <section id="dashboardView" class="hidden">
+      <div class="balance-box">
+        <div class="badge" style="margin-bottom:6px;">REWARD BALANCE (WITHDRAWABLE)</div>
+        <div class="balance-amount"><span id="rewardBalAmount">0.00</span> ETB</div>
+        <p class="sub" style="margin-bottom:6px;color:#dbeafe;">
+          Deposit Base (Constant): <strong id="depositBaseAmount">0.00</strong> ETB · Given Base: <strong id="totalGiven">0.00</strong> ETB
+        </p>
+        <p class="sub" style="margin-bottom:0;color:#dbeafe;">
+          Welcome, <strong id="dashPhone"></strong> · Status: <strong id="dashStatus">Active</strong>
+        </p>
+        <div class="row-btns">
+          <button class="btn btn-gold" onclick="toggleBox('depositBox')">+ DEPOSIT (TELEBIRR)</button>
+          <button class="btn btn-outline" onclick="toggleBox('withdrawBox')">WITHDRAW REWARD (MIN 500)</button>
+        </div>
+      </div>
+
+      <!-- DEPOSIT FORM (TELEBIRR ONLY: 500 - 10,000) -->
+      <div id="depositBox" class="card hidden">
+        <h2>Telebirr Deposit Request</h2>
+        <p class="sub">
+          Payment Method: <strong>Telebirr Only</strong> · Send to Admin: <strong id="telebirrReceiver">0956032087</strong><br />
+          Rewards (24h & Invite) are kept separate from deposit base.
+        </p>
+
+        <label>Select Amount (500 ETB - 10,000 ETB)</label>
+        <select id="depAmount">
+          <option value="500">500 ETB (Give: 50 ETB)</option>
+          <option value="1000">1,000 ETB (Give: 100 ETB)</option>
+          <option value="1500">1,500 ETB (Give: 150 ETB)</option>
+          <option value="2000">2,000 ETB (Give: 200 ETB)</option>
+          <option value="2500">2,500 ETB (Give: 250 ETB)</option>
+          <option value="3000">3,000 ETB (Give: 300 ETB)</option>
+          <option value="3500">3,500 ETB (Give: 350 ETB)</option>
+          <option value="4000">4,000 ETB (Give: 400 ETB)</option>
+          <option value="4500">4,500 ETB (Give: 450 ETB)</option>
+          <option value="5000">5,000 ETB (Give: 500 ETB)</option>
+          <option value="5500">5,500 ETB (Give: 550 ETB)</option>
+          <option value="6000">6,000 ETB (Give: 600 ETB)</option>
+          <option value="6500">6,500 ETB (Give: 650 ETB)</option>
+          <option value="7000">7,000 ETB (Give: 700 ETB)</option>
+          <option value="7500">7,500 ETB (Give: 750 ETB)</option>
+          <option value="8000">8,000 ETB (Give: 800 ETB)</option>
+          <option value="8500">8,500 ETB (Give: 850 ETB)</option>
+          <option value="9000">9,000 ETB (Give: 900 ETB)</option>
+          <option value="9500">9,500 ETB (Give: 950 ETB)</option>
+          <option value="10000">10,000 ETB (Give: 1,000 ETB)</option>
+        </select>
+
+        <label>Your Telebirr Phone Number (09********)</label>
+        <input type="tel" id="depTelebirrPhone" placeholder="09XXXXXXXX" maxlength="10" />
+
+        <label>Telebirr Transaction Screenshot</label>
+        <input type="file" id="depImage" accept="image/*" />
+
+        <button class="btn btn-gold" onclick="submitDeposit()">Submit Telebirr Deposit</button>
+      </div>
+
+      <!-- WITHDRAW FORM (FROM REWARD BALANCE ONLY, MIN 500 ETB & MIN 2 APPROVED INVITES) -->
+      <div id="withdrawBox" class="card hidden">
+        <h2>Reward Withdrawal Request</h2>
+        <p class="sub">
+          Withdrawals come <strong>only from Reward Balance</strong> (Minimum <strong>500 ETB</strong>, at least <strong>2 approved invites</strong>).
+          (Approved invites: <strong id="withdrawInviteCount">0</strong> / 2)
+        </p>
+
+        <label>Amount from Reward Balance (Minimum 500 ETB)</label>
+        <input type="number" id="withAmount" placeholder="Minimum 500" min="500" step="1" />
+
+        <label>Telebirr Number to Receive (09********)</label>
+        <input type="tel" id="withTelebirrPhone" placeholder="09XXXXXXXX" maxlength="10" />
+
+        <button class="btn btn-primary" onclick="submitWithdraw()">Request Reward Withdrawal</button>
+      </div>
+
+      <div class="card">
+        <div class="stat-title">24-Hour Reward (10% of Given Base Every 24h)</div>
+        <div class="stat-value green"><span id="dailyReward">0.00</span> ETB</div>
+        <p class="sub" style="margin-top:8px;margin-bottom:0;">
+          Reward Balance: <strong id="rewardSummary">0.00</strong> ETB · Referral Earnings (50 ETB each): <strong id="referralEarnings">0.00</strong> ETB · Approved Invites: <strong id="referralCount">0</strong>
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>My Deposit Requests & Transaction Images</h2>
+        <div id="depositList">
+          <p class="sub" style="margin-bottom:0;">No deposit requests submitted yet.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>My Withdrawal Requests</h2>
+        <div id="withdrawList">
+          <p class="sub" style="margin-bottom:0;">No withdrawal requests submitted yet.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stat-title">Your Invitation Code</div>
+        <div class="code-box" id="myInviteCode">U321760F52D</div>
+
+        <div class="stat-title">Your Invitation Link</div>
+        <div class="code-box" id="myInviteLink" style="font-size:0.8rem;word-break:break-all;"></div>
+
+        <div class="row-btns" style="margin-top:0;">
+          <button class="btn btn-primary" onclick="copyInvite()">Copy Code</button>
+          <button class="btn btn-gold" onclick="copyInviteLink()">Copy Invite Link</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN VIEW -->
+    <section id="adminView" class="hidden">
+      <div class="card">
+        <div class="badge">ADMIN CONTROL</div>
+        <h1>Registered Users</h1>
+        <p class="sub">Manage registered accounts, reward balances, deposit bases, status, or delete users.</p>
+        <div id="adminUsersList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Telebirr Deposit Requests</h2>
+        <div id="adminDepositsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Withdrawal Requests (From Reward Balance, Min 500 ETB)</h2>
+        <div id="adminWithdrawsList"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
