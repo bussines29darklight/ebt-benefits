@@ -286,9 +286,10 @@ async function renderDashboard() {
 
   const { data: txs } = await sb
     .from("transactions")
-    .select("*")
+    .select("id, user_phone, type, amount, give_amount, sender_phone, receiver_phone, status, created_at")
     .eq("user_phone", user.phone)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(50);
 
   const deposits = (txs || []).filter((t) => t.type === "deposit");
   const withdraws = (txs || []).filter((t) => t.type === "withdraw");
@@ -303,7 +304,6 @@ async function renderDashboard() {
       <div class="list-item">
         <div><strong>Amount:</strong> ${Number(d.amount).toFixed(2)} ETB (Give: ${Number(d.give_amount || 0).toFixed(2)} ETB)</div>
         <div class="sub" style="margin:4px 0;">From Telebirr: ${d.sender_phone || "-"} · Status: <strong>${d.status}</strong></div>
-        ${d.receipt_image ? `<img src="${d.receipt_image}" alt="Receipt" style="max-width:160px;border-radius:8px;margin-top:6px;" />` : ""}
       </div>
     `
       )
@@ -390,7 +390,7 @@ async function submitDeposit() {
   } catch (err) {
     showAlert("Error: " + err.message, "error");
   }
-}
+      }
 
 async function submitWithdraw() {
   try {
@@ -489,7 +489,8 @@ async function renderAdmin() {
     const { data: users, error: uErr } = await sb
       .from("users")
       .select("*")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(100);
 
     if (uErr) {
       return showAlert("Admin load error: " + uErr.message, "error");
@@ -541,15 +542,16 @@ async function renderAdmin() {
         <div class="list-item">
           <div><strong>User:</strong> ${d.user_phone} | <strong>Amount:</strong> ${Number(d.amount).toFixed(2)} ETB (Give: ${Number(d.give_amount || 0).toFixed(2)} ETB)</div>
           <div class="sub" style="margin:4px 0;">Sender Telebirr: ${d.sender_phone || "-"} | Status: <strong>${d.status}</strong></div>
-          ${d.receipt_image ? `<img src="${d.receipt_image}" alt="Receipt" style="max-width:200px;border-radius:8px;margin:6px 0;display:block;" />` : ""}
-          ${
-            d.status === "Pending"
-              ? `<div class="row-btns">
-                  <button class="btn btn-gold" onclick="adminApproveDeposit('${d.id}')">Approve</button>
-                  <button class="btn btn-danger" onclick="adminRejectDeposit('${d.id}')">Reject</button>
-                </div>`
-              : ""
-          }
+          <div class="row-btns">
+            <button class="btn btn-primary" onclick="adminViewReceipt('${d.id}')">View Receipt</button>
+            ${
+              d.status === "Pending"
+                ? `<button class="btn btn-gold" onclick="adminApproveDeposit('${d.id}')">Approve</button>
+                   <button class="btn btn-danger" onclick="adminRejectDeposit('${d.id}')">Reject</button>`
+                : ""
+            }
+          </div>
+          <div id="receiptBox_${d.id}" style="margin-top:8px;"></div>
         </div>
       `
         )
@@ -584,6 +586,27 @@ async function renderAdmin() {
   } catch (err) {
     showAlert("Admin error: " + err.message, "error");
   }
+}
+
+async function adminViewReceipt(txId) {
+  const box = document.getElementById(`receiptBox_${txId}`);
+  if (!box) return;
+  if (box.innerHTML.trim() !== "") {
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = `<span class="sub">Loading receipt...</span>`;
+  const { data, error } = await sb
+    .from("transactions")
+    .select("receipt_image")
+    .eq("id", txId)
+    .single();
+
+  if (error || !data || !data.receipt_image) {
+    box.innerHTML = `<span class="sub">No receipt image found.</span>`;
+    return;
+  }
+  box.innerHTML = `<img src="${data.receipt_image}" alt="Receipt" style="max-width:240px;border-radius:8px;display:block;margin-top:4px;" />`;
 }
 
 async function adminAddReward(phone, addAmount) {
