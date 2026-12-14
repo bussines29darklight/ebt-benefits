@@ -266,7 +266,7 @@ async function renderDashboard() {
   const rewardBal = Number(user.reward_balance || 0);
   const depositBase = Number(user.approved_deposit_base || 0);
   const totalGiven = Number(user.total_given || 0);
-  const dailyReward = Number((totalGiven * DAILY_REWARD_RATE).toFixed(2));
+  const dailyReward = Number((depositBase * DAILY_REWARD_RATE).toFixed(2));
   const refEarnings = Number(user.referral_earnings || 0);
   const refCount = Number(user.invite_count || 0);
 
