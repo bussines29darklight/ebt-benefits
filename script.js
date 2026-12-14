@@ -89,8 +89,8 @@ function applyInviteFromUrl() {
 
 async function applyDailyRewardIfDue(user) {
   if (!sb) return user;
-  const givenBase = Number(user.total_given || 0);
-  if (givenBase <= 0) return user;
+  const depositBase = Number(user.approved_deposit_base || 0);
+  if (depositBase <= 0) return user;
 
   const now = Date.now();
   const lastTime = Number(user.last_reward_time || 0);
@@ -105,7 +105,7 @@ async function applyDailyRewardIfDue(user) {
   const periods = Math.floor(elapsed / TWENTY_FOUR_HOURS_MS);
 
   if (periods >= 1) {
-    const dailyReward = Number((givenBase * DAILY_REWARD_RATE).toFixed(2));
+    const dailyReward = Number((depositBase * DAILY_REWARD_RATE).toFixed(2));
     const added = Number((dailyReward * periods).toFixed(2));
     const newRewardBalance = Number((Number(user.reward_balance || 0) + added).toFixed(2));
     const newLastRewardTime = lastTime + periods * TWENTY_FOUR_HOURS_MS;
